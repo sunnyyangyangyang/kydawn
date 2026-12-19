@@ -29,17 +29,35 @@ jobs:
           OUTPUT: CHANGELOG.md
       - name: Print the changelog
         run: cat "${{ steps.git-cliff.outputs.changelog }}"
+  aria2-windows:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build aria2
+        run: |
+          chmod +x aria2.sh
+          ./aria2.sh win-x64
+        working-directory: ./script
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aria2-win-x64
+          path: DownKyi.Core/Binary/win-x64/aria2/aria2c.exe
+
   build-windows:
     runs-on: windows-latest
-    needs: changelog
+    needs: [ changelog, aria2-windows ]
     strategy:
       matrix:
-        cpu: [ x64, x86 ]
+        cpu: [ x64 ]
         kind: [ zip ]
         trimmed: [ true, false ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: aria2-win-x64
+          path: DownKyi.Core/Binary/win-x64/aria2
       - name: Install .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -55,7 +73,6 @@ jobs:
       - name: Get Deps
         run: |
           .\ffmpeg.ps1 ${{ matrix.cpu }}
-          .\aria2.ps1 ${{ matrix.cpu }}
         working-directory: ./script
       - name: Package
         if: ${{ matrix.trimmed == false }}
@@ -95,7 +112,7 @@ jobs:
           artifacts: script/pupnet/output/DownKyi-${{ steps.version.outputs.content }}-1.win-${{ matrix.cpu }}-trimmed.${{ matrix.kind }}
           body: ${{ needs.changelog.outputs.release_body }}
   build-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.cpu == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     needs: changelog
     strategy:
       matrix:
