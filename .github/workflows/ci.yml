@@ -24,8 +24,23 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
+  aria2-windows:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build aria2
+        run: |
+          chmod +x aria2.sh
+          ./aria2.sh win-x64
+        working-directory: ./script
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aria2-win-x64
+          path: DownKyi.Core/Binary/win-x64/aria2/aria2c.exe
+
   build-windows:
     runs-on: windows-latest
+    needs: aria2-windows
     strategy:
       matrix:
         cpu: [ x64 ]
@@ -34,6 +49,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: aria2-win-x64
+          path: DownKyi.Core/Binary/win-x64/aria2
       - name: Install .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -49,7 +68,6 @@ jobs:
       - name: Get Deps
         run: |
           .\ffmpeg.ps1 ${{ matrix.cpu }}
-          .\aria2.ps1 ${{ matrix.cpu }}
         working-directory: ./script
       - name: Package
         if: ${{ matrix.trimmed == false }}

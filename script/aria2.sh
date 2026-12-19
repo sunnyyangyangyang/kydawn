@@ -33,14 +33,27 @@ build_aria2() {
   (
     cd "$build_dir/aria2-${aria2_version}"
     patch -p1 < "$patch_file"
+    if [ "$target" = "win-x64" ]; then
+      export CPPFLAGS="-I/usr/x86_64-w64-mingw32/include"
+      export LDFLAGS="-L/usr/x86_64-w64-mingw32/lib"
+      export ARIA2_STATIC=yes
+      if [ -x /usr/bin/x86_64-w64-mingw32-g++-posix ]; then
+        export CC=/usr/bin/x86_64-w64-mingw32-gcc-posix
+        export CXX=/usr/bin/x86_64-w64-mingw32-g++-posix
+      fi
+    fi
     CFLAGS="-O2" CXXFLAGS="-O2" ./configure --enable-static --disable-shared \
       --disable-nls --disable-metalink --disable-bittorrent --disable-websocket \
       --disable-dependency-tracking --without-libxml2 --without-libexpat \
       --without-sqlite3 --without-libssh2 --without-libcares \
       --without-libgcrypt --without-libnettle --without-libgmp "$@"
     make -j"$(nproc)"
-    cp src/aria2c "$save_abs/aria2c"
-    chmod +x "$save_abs/aria2c"
+    if [ "$target" = "win-x64" ]; then
+      cp src/aria2c.exe "$save_abs/aria2c.exe"
+    else
+      cp src/aria2c "$save_abs/aria2c"
+      chmod +x "$save_abs/aria2c"
+    fi
   )
   rm -rf "$build_dir"
 }
@@ -54,6 +67,12 @@ install_linux_deps() {
   fi
 }
 
+install_windows_deps() {
+  sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    build-essential pkg-config patch gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 libz-mingw-w64-dev
+}
+
 download_aria2() {
   local download_url
   local save
@@ -61,6 +80,11 @@ download_aria2() {
   linux-x64|linux-arm64)
     install_linux_deps
     build_aria2 "$1" --without-gnutls --without-appletls --without-wintls
+    ;;
+  win-x64)
+    install_windows_deps
+    build_aria2 "$1" --host=x86_64-w64-mingw32 --without-openssl --without-gnutls \
+      --without-appletls
     ;;
   osx-x64)
     save="$save_path/$1/aria2"
