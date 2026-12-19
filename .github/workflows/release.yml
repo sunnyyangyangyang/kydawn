@@ -76,7 +76,7 @@ jobs:
           path: script/pupnet/output/DownKyi-${{ steps.version.outputs.content }}-1.win-${{ matrix.cpu }}-trimmed.${{ matrix.kind }}
 
   build-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.cpu == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     strategy:
       matrix:
         cpu: [ x64, arm64 ]

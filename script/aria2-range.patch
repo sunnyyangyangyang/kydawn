@@ -1,0 +1,29 @@
+--- a/src/HttpRequest.cc
++++ b/src/HttpRequest.cc
+@@ -198,7 +198,11 @@
+   if (!request_->isKeepAliveEnabled() && !request_->isPipeliningEnabled()) {
+     builtinHds.emplace_back("Connection:", "close");
+   }
+-  if (segment_ && segment_->getLength() > 0 &&
++  if (!segment_ && (request_->getProtocol() == "http" ||
++                     request_->getProtocol() == "https")) {
++    builtinHds.emplace_back("Range:", "bytes=0-");
++  }
++  else if (segment_ && segment_->getLength() > 0 &&
+       (request_->isPipeliningEnabled() || getStartByte() > 0 ||
+        getEndByte() > 0)) {
+     std::string rangeHeader = "bytes=";
+--- a/src/Platform.cc
++++ b/src/Platform.cc
+@@ -121,9 +121,8 @@
+ #  if OPENSSL_VERSION_NUMBER >= 0x30000000L
+   // RC4 is in the legacy provider.
+   legacy_provider_ = OSSL_PROVIDER_load(nullptr, "legacy");
+-  if (!legacy_provider_) {
+-    throw DL_ABORT_EX("OSSL_PROVIDER_load 'legacy' failed.");
+-  }
++  // RC4 (legacy provider) is only used by BitTorrent; allow static builds
++  // without the external legacy provider module to keep running for HTTP.
+ 
+   default_provider_ = OSSL_PROVIDER_load(nullptr, "default");
+   if (!default_provider_) {
